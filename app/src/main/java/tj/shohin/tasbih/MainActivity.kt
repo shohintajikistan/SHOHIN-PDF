@@ -10,6 +10,9 @@ import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.widget.*
 import android.graphics.Color
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.SystemClock
 import androidx.core.app.ActivityCompat
 import java.util.Locale
 
@@ -40,6 +43,8 @@ fun norm(s:String)=s.lowercase(Locale.ROOT).replace(Regex("[ًٌٍَُِّْٰـ
 class MainActivity:Activity(){
  var index=0;var count=0;var listening=false;var countedThisUtterance=false;var pendingAutoStart=false;var recognitionLanguage="ar-SA"
  var recognizer:SpeechRecognizer?=null
+ var tone:ToneGenerator?=null
+ var lastCountedAt=0L
  lateinit var countView:TextView;lateinit var status:TextView;lateinit var listenButton:Button
  val green=Color.rgb(11,59,50);val gold=Color.rgb(217,181,109)
  override fun onCreate(saved:Bundle?){super.onCreate(saved);window.statusBarColor=green;window.navigationBarColor=green;showZikrList()}
@@ -104,7 +109,7 @@ class MainActivity:Activity(){
    override fun onRmsChanged(v:Float){};override fun onBufferReceived(b:ByteArray?){};override fun onEndOfSpeech(){}
    override fun onError(e:Int){if(listening)listenAgain()}
    override fun onResults(b:Bundle?){checkPhrase(b);if(listening)listenAgain()}
-   override fun onPartialResults(b:Bundle?){ /* ждём финальную транскрипцию, чтобы не считать фразу дважды */ }
+   override fun onPartialResults(b:Bundle?){checkPhrase(b)}
    override fun onEvent(t:Int,b:Bundle?){}
   })
   listenAgain()
@@ -124,7 +129,10 @@ class MainActivity:Activity(){
   val candidates=bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?:return
   val selected=data[index]
   for(candidate in candidates)if(matchesZikr(candidate,selected)){
-   countedThisUtterance=true;count++;countView.text=count.toString();status.text="✓ Распознано: "+selected.name;return
+   val now=SystemClock.elapsedRealtime()
+   if(now-lastCountedAt<650L)return
+   countedThisUtterance=true;lastCountedAt=now;count++;countView.text=count.toString();status.text="✓ Распознано: "+selected.name
+   playCountSound();return
   }
  }
  fun matchesZikr(raw:String,z:Z):Boolean{
@@ -147,10 +155,13 @@ class MainActivity:Activity(){
    for(j in previous.indices)previous[j]=current[j]}
   return 1f-previous[b.length].toFloat()/maxOf(a.length,b.length).toFloat()
  }
+ fun playCountSound(){
+  try{if(tone==null)tone=ToneGenerator(AudioManager.STREAM_MUSIC,75);tone?.startTone(ToneGenerator.TONE_PROP_ACK,150)}catch(_:Exception){}
+ }
  fun stopRecognition(showStatus:Boolean){
   listening=false;try{recognizer?.cancel();recognizer?.destroy()}catch(_:Exception){};recognizer=null
   if(::listenButton.isInitialized)listenButton.text="🎙  НАЧАТЬ СЛУШАТЬ"
   if(showStatus&&::status.isInitialized)status.text="Прослушивание остановлено"
  }
- override fun onDestroy(){stopRecognition(false);super.onDestroy()}
+ override fun onDestroy(){stopRecognition(false);try{tone?.release()}catch(_:Exception){};tone=null;super.onDestroy()}
 }
