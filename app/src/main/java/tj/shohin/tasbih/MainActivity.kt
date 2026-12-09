@@ -95,8 +95,7 @@ class MainActivity:Activity(){
  }
  fun startRecognition(){
   if(!SpeechRecognizer.isRecognitionAvailable(this)){status.text="На телефоне не найден сервис распознавания речи.";return}
-  val offline=android.os.Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
-  recognizer?.destroy();recognizer=if(offline)SpeechRecognizer.createOnDeviceSpeechRecognizer(this)else SpeechRecognizer.createSpeechRecognizer(this)
+  recognizer?.destroy();recognizer=SpeechRecognizer.createSpeechRecognizer(this)
   listening=true;listenButton.text="■  ОСТАНОВИТЬ ПРОСЛУШИВАНИЕ"
   status.text="Микрофон включён • онлайн-распознавание • "+if(recognitionLanguage=="ar-SA")"арабский" else "русский"
   recognizer?.setRecognitionListener(object:RecognitionListener{
@@ -115,8 +114,8 @@ class MainActivity:Activity(){
   countedThisUtterance=false
   val intent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-   putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ar-SA");putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
-   putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+   putExtra(RecognizerIntent.EXTRA_LANGUAGE,recognitionLanguage);putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
+   putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,false)
   }
   try{recognizer?.startListening(intent)}catch(e:Exception){status.text="Не удалось включить микрофон. Нажми «Начать слушать»."}
  }
