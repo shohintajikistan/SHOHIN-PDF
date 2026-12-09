@@ -38,54 +38,115 @@ Z("Аллахумма иннака афуввун","اللَّهُمَّ إِن�
 )
 fun norm(s:String)=s.lowercase(Locale.ROOT).replace(Regex("[ًٌٍَُِّْٰـ]"),"").replace("أ","ا").replace("إ","ا").replace("آ","ا").replace("ى","ي").replace(Regex("[^\\p{L}\\p{N} ]"),"").replace(Regex("\\s+")," ").trim()
 class MainActivity:Activity(){
- var index=0; var count=0; var listening=false; var countedThisUtterance=false; var recognizer:SpeechRecognizer?=null
- lateinit var countView:TextView; lateinit var status:TextView; lateinit var phrase:TextView; lateinit var button:Button
- val green=Color.rgb(11,59,50); val gold=Color.rgb(217,181,109)
- override fun onCreate(saved:Bundle?){super.onCreate(saved); window.statusBarColor=green; window.navigationBarColor=green
- val root=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER_HORIZONTAL;setPadding(22,24,22,12);setBackgroundColor(Color.rgb(246,243,234))}
- fun label(t:String,size:Float,color:Int=green)=TextView(this).apply{text=t;textSize=size;setTextColor(color);gravity=Gravity.CENTER;setPadding(4,8,4,8)}
- root.addView(label("SHOHIN",14f,gold));root.addView(label("تَسْبِيح  •  ТАСБИХ",25f))
- root.addView(label("Голосовой счётчик зикров",15f,Color.DKGRAY))
- val card=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(18,22,18,22);setBackgroundColor(green)}
- phrase=label(data[index].ar,30f,Color.WHITE);card.addView(phrase)
- card.addView(label(data[index].name,21f,gold))
- countView=label("0",68f,Color.WHITE);card.addView(countView)
- card.addView(label("ЦЕЛЬ: 33",13f,gold));root.addView(card)
- button=Button(this).apply{text="🎙 НАЧАТЬ СЛУШАТЬ";setTextColor(Color.WHITE);setBackgroundColor(green);setOnClickListener{toggle()}}
- root.addView(button,LinearLayout.LayoutParams(-1,wrap(58)).apply{topMargin=16})
- root.addView(Button(this).apply{text="＋  СЧИТАТЬ  +1";textSize=20f;setTextColor(Color.WHITE);setBackgroundColor(Color.rgb(176,133,55));setOnClickListener{count++;countView.text=count.toString();status.text="Добавлено: 1"}},LinearLayout.LayoutParams(-1,wrap(72)).apply{topMargin=8})
- status=label("Выбери зикр и начни произносить",14f);root.addView(status)
- root.addView(Button(this).apply{text="Сбросить";setOnClickListener{count=0;countView.text="0"}})
- root.addView(label("СПИСОК ЗИКРОВ",17f))
- val scroll=ScrollView(this);val list=LinearLayout(this).apply{orientation=1}
- data.forEachIndexed{i,z->list.addView(Button(this).apply{text=z.name+"   •   "+z.ar;textSize=14f;setOnClickListener{stop();index=i;count=0;countView.text="0";phrase.text=z.ar;status.text="Выбран: "+z.name}})}
- scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
- root.addView(label("Офлайн зависит от поддержки арабской речи на устройстве. Счёт только при совпадении фразы.",10f,Color.GRAY))
- setContentView(root)
+ var index=0;var count=0;var listening=false;var countedThisUtterance=false;var pendingAutoStart=false
+ var recognizer:SpeechRecognizer?=null
+ lateinit var countView:TextView;lateinit var status:TextView;lateinit var listenButton:Button
+ val green=Color.rgb(11,59,50);val gold=Color.rgb(217,181,109)
+ override fun onCreate(saved:Bundle?){super.onCreate(saved);window.statusBarColor=green;window.navigationBarColor=green;showZikrList()}
+ fun wrap(v:Int)=(v*resources.displayMetrics.density).toInt()
+ fun label(t:String,size:Float,color:Int=green)=TextView(this).apply{text=t;textSize=size;setTextColor(color);gravity=Gravity.CENTER;setPadding(8,10,8,10)}
+ fun makeRoot()=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER_HORIZONTAL;setPadding(22,20,22,14);setBackgroundColor(Color.rgb(246,243,234))}
+ fun makeButton(title:String,background:Int=green,onTap:()->Unit)=Button(this).apply{text=title;textSize=16f;setTextColor(Color.WHITE);setBackgroundColor(background);setOnClickListener{onTap()}}
+ // First page: select one zikr.
+ fun showZikrList(){
+  stopRecognition(false)
+  val root=makeRoot()
+  root.addView(label("SHOHIN",14f,gold));root.addView(label("تَسْبِيح  •  ТАСБИХ",25f))
+  root.addView(label("Выбери зикр для голосового подсчёта",15f,Color.DKGRAY))
+  val scroll=ScrollView(this);val list=LinearLayout(this).apply{orientation=1}
+  data.forEachIndexed{i,z->list.addView(makeButton(z.name+"\n"+z.ar){index=i;count=0;showCounterPage(true)},LinearLayout.LayoutParams(-1,wrap(76)).apply{bottomMargin=wrap(7)})}
+  scroll.addView(list);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+  root.addView(label("После выбора откроется отдельная страница счётчика.",11f,Color.GRAY))
+  setContentView(root)
  }
- fun wrap(v:Int)= (v*resources.displayMetrics.density).toInt()
- fun toggle(){if(listening){stop();return};if(ActivityCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.RECORD_AUDIO),7);return};start()}
- override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){super.onRequestPermissionsResult(r,p,g);if(r==7&&g.isNotEmpty()&&g[0]==PackageManager.PERMISSION_GRANTED)start()}
- fun start(){if(!SpeechRecognizer.isRecognitionAvailable(this)){status.text="Распознавание речи недоступно";return}
- val offline=android.os.Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
- recognizer?.destroy();recognizer=if(offline)SpeechRecognizer.createOnDeviceSpeechRecognizer(this) else SpeechRecognizer.createSpeechRecognizer(this)
- listening=true;button.text="ОСТАНОВИТЬ СЛУШАНИЕ";status.text=if(offline)"Слушаю офлайн" else "Слушаю: офлайн-движок не найден, возможен интернет"
- recognizer?.setRecognitionListener(object:RecognitionListener{
- override fun onReadyForSpeech(p:Bundle?){ }
- override fun onBeginningOfSpeech(){countedThisUtterance=false}
- override fun onRmsChanged(v:Float){}
- override fun onBufferReceived(b:ByteArray?){}
- override fun onEndOfSpeech(){}
- override fun onError(e:Int){if(listening)listenAgain()}
- override fun onResults(b:Bundle?){checkPhrase(b);if(listening)listenAgain()}
- override fun onPartialResults(b:Bundle?){checkPhrase(b)}
- override fun onEvent(t:Int,b:Bundle?){}
- });listenAgain()
+ // Second page: selected zikr, large counter and automatic microphone.
+ fun showCounterPage(autoListen:Boolean){
+  val root=makeRoot()
+  root.addView(makeButton("←  К СПИСКУ ЗИКРОВ",Color.rgb(100,105,98)){showZikrList()},LinearLayout.LayoutParams(-1,wrap(48)))
+  root.addView(label("SHOHIN TASBIH",14f,gold));root.addView(label(data[index].name,22f))
+  val card=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(16,28,16,28);setBackgroundColor(green)}
+  card.addView(label(data[index].ar,30f,Color.WHITE));card.addView(label(data[index].meaning,15f,Color.WHITE))
+  countView=label("0",76f,gold);card.addView(countView);card.addView(label("ПОВТОРЕНИЙ",13f,Color.WHITE))
+  root.addView(card,LinearLayout.LayoutParams(-1,0,1f).apply{topMargin=wrap(16);bottomMargin=wrap(12)})
+  status=label("Подготовка микрофона…",14f,Color.DKGRAY);root.addView(status)
+  listenButton=makeButton("🎙  НАЧАТЬ СЛУШАТЬ"){toggleListening()}
+  root.addView(listenButton,LinearLayout.LayoutParams(-1,wrap(60)).apply{topMargin=wrap(8)})
+  root.addView(makeButton("СБРОСИТЬ СЧЁТЧИК",Color.rgb(176,133,55)){count=0;countView.text="0";status.text="Счётчик сброшен."},LinearLayout.LayoutParams(-1,wrap(54)).apply{topMargin=wrap(8)})
+  root.addView(label("Произноси выбранный зикр. Телефон будет считать распознанные повторы автоматически.",11f,Color.GRAY))
+  setContentView(root)
+  if(autoListen)requestPermissionAndStart()
  }
- fun listenAgain(){if(!listening)return;countedThisUtterance=false;val i=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ar-SA");putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)};try{recognizer?.startListening(i)}catch(e:Exception){status.text="Не удалось запустить микрофон"}}
- fun checkPhrase(b:Bundle?){if(countedThisUtterance)return;val candidates=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?:return;val z=data[index];for(s in candidates){if(matchesZikr(s,z)){countedThisUtterance=true;count++;countView.text=count.toString();status.text="Распознано: "+z.name+" ✓";return}}}
- fun matchesZikr(raw:String,z:Z):Boolean{val candidate=norm(raw);if(candidate.isBlank())return false;val targets=(z.aliases+z.ar).map{norm(it)};if(targets.any{it==candidate})return true;val words=candidate.split(" ").filter{it.isNotBlank()}.toSet();for(target in targets){val targetWords=target.split(" ").filter{it.isNotBlank()}.toSet();if(targetWords.isEmpty())continue;val matched=targetWords.count{it in words};val ratio=matched.toFloat()/targetWords.size.toFloat();if(targetWords.size<=2&&ratio==1f)return true;if(targetWords.size>2&&ratio>=0.75f)return true;if(target.length>=8&&similarity(candidate,target)>=0.82f)return true};return false}
- fun similarity(a:String,b:String):Float{if(a.isEmpty()||b.isEmpty())return 0f;val prev=IntArray(b.length+1){it};for(i in a.indices){val cur=IntArray(b.length+1);cur[0]=i+1;for(j in b.indices){val cost=if(a[i]==b[j])0 else 1;cur[j+1]=minOf(cur[j]+1,prev[j+1]+1,prev[j]+cost)};for(j in prev.indices)prev[j]=cur[j]};return 1f-prev[b.length].toFloat()/maxOf(a.length,b.length).toFloat()}
- fun stop(){listening=false;recognizer?.stopListening();recognizer?.destroy();recognizer=null;button.text="🎙 НАЧАТЬ СЛУШАТЬ";status.text="Прослушивание остановлено"}
- override fun onDestroy(){stop();super.onDestroy()}
+ fun requestPermissionAndStart(){
+  if(ActivityCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+   pendingAutoStart=true;ActivityCompat.requestPermissions(this,arrayOf(Manifest.permission.RECORD_AUDIO),7)
+  }else startRecognition()
+ }
+ fun toggleListening(){if(listening)stopRecognition(true)else requestPermissionAndStart()}
+ override fun onRequestPermissionsResult(r:Int,p:Array<out String>,g:IntArray){
+  super.onRequestPermissionsResult(r,p,g)
+  if(r==7){if(g.isNotEmpty()&&g[0]==PackageManager.PERMISSION_GRANTED&&pendingAutoStart)startRecognition()
+   else if(g.isEmpty()||g[0]!=PackageManager.PERMISSION_GRANTED)status.text="Разреши доступ к микрофону, чтобы считать голосом."
+   pendingAutoStart=false}
+ }
+ fun startRecognition(){
+  if(!SpeechRecognizer.isRecognitionAvailable(this)){status.text="На телефоне не найден сервис распознавания речи.";return}
+  val offline=android.os.Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
+  recognizer?.destroy();recognizer=if(offline)SpeechRecognizer.createOnDeviceSpeechRecognizer(this)else SpeechRecognizer.createSpeechRecognizer(this)
+  listening=true;listenButton.text="■  ОСТАНОВИТЬ ПРОСЛУШИВАНИЕ"
+  status.text=if(offline)"Микрофон включён • распознавание на устройстве"else"Микрофон включён • сервис может использовать интернет"
+  recognizer?.setRecognitionListener(object:RecognitionListener{
+   override fun onReadyForSpeech(p:Bundle?){if(listening)status.text="Слушаю… произноси зикр"}
+   override fun onBeginningOfSpeech(){countedThisUtterance=false}
+   override fun onRmsChanged(v:Float){};override fun onBufferReceived(b:ByteArray?){};override fun onEndOfSpeech(){}
+   override fun onError(e:Int){if(listening)listenAgain()}
+   override fun onResults(b:Bundle?){checkPhrase(b);if(listening)listenAgain()}
+   override fun onPartialResults(b:Bundle?){checkPhrase(b)}
+   override fun onEvent(t:Int,b:Bundle?){}
+  })
+  listenAgain()
+ }
+ fun listenAgain(){
+  if(!listening)return
+  countedThisUtterance=false
+  val intent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
+   putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+   putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ar-SA");putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true)
+   putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+  }
+  try{recognizer?.startListening(intent)}catch(e:Exception){status.text="Не удалось включить микрофон. Нажми «Начать слушать»."}
+ }
+ fun checkPhrase(bundle:Bundle?){
+  if(countedThisUtterance)return
+  val candidates=bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?:return
+  val selected=data[index]
+  for(candidate in candidates)if(matchesZikr(candidate,selected)){
+   countedThisUtterance=true;count++;countView.text=count.toString();status.text="✓ Распознано: "+selected.name;return
+  }
+ }
+ fun matchesZikr(raw:String,z:Z):Boolean{
+  val candidate=norm(raw);if(candidate.isBlank())return false
+  val targets=(z.aliases+z.ar).map{norm(it)}.filter{it.isNotBlank()}
+  if(targets.any{it==candidate})return true
+  for(target in targets){
+   if(target.length>=8&&similarity(candidate,target)>=0.78f)return true
+   if(candidate.length>=target.length&&candidate.contains(target))return true
+   val a=target.split(" ").filter{it.isNotBlank()}.toSet();val b=candidate.split(" ").filter{it.isNotBlank()}.toSet()
+   if(a.size>=3&&a.count{it in b}.toFloat()/a.size>=0.80f)return true
+  }
+  return false
+ }
+ fun similarity(a:String,b:String):Float{
+  if(a.isEmpty()||b.isEmpty())return 0f
+  val previous=IntArray(b.length+1){it}
+  for(i in a.indices){val current=IntArray(b.length+1);current[0]=i+1
+   for(j in b.indices){val cost=if(a[i]==b[j])0 else 1;current[j+1]=minOf(current[j]+1,previous[j+1]+1,previous[j]+cost)}
+   for(j in previous.indices)previous[j]=current[j]}
+  return 1f-previous[b.length].toFloat()/maxOf(a.length,b.length).toFloat()
+ }
+ fun stopRecognition(showStatus:Boolean){
+  listening=false;try{recognizer?.cancel();recognizer?.destroy()}catch(_:Exception){};recognizer=null
+  if(::listenButton.isInitialized)listenButton.text="🎙  НАЧАТЬ СЛУШАТЬ"
+  if(showStatus&&::status.isInitialized)status.text="Прослушивание остановлено"
+ }
+ override fun onDestroy(){stopRecognition(false);super.onDestroy()}
 }
