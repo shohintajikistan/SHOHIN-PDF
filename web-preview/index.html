@@ -1,0 +1,20 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHOHIN TASBIH</title><style>
+:root{--g:#0b3b32;--gold:#d9b56d;--bg:#f6f3ea}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui;color:var(--g)}main{max-width:520px;margin:auto;padding:22px}.brand{text-align:center;letter-spacing:5px;color:var(--gold);font-weight:800}.hero{background:var(--g);color:white;border-radius:26px;padding:25px;text-align:center;margin:20px 0}.ar{font-size:32px;line-height:1.8}.count{font-size:76px;font-weight:800}.btn{border:0;border-radius:15px;padding:16px;background:var(--g);color:white;font-weight:700;width:100%;font-size:16px;margin:6px 0}.item{background:white;border-radius:13px;padding:13px;margin:7px 0;cursor:pointer}.active{background:#e3ebdf;border:1px solid var(--g)}small{color:#66756c}.status{text-align:center;min-height:28px}</style><main><div class="brand">SHOHIN</div><h2 style="text-align:center">تَسْبِيح · ТАСБИХ</h2><p style="text-align:center">Голосовой счётчик зикров</p><section class="hero"><div id="ar" class="ar"></div><h3 id="name"></h3><div id="count" class="count">0</div><small style="color:#e5d2a5">ЦЕЛЬ 33</small></section><button class="btn" id="listen">🎙 НАЧАТЬ СЛУШАТЬ</button><div id="status" class="status">Выбери зикр и начни произносить</div><button class="btn" id="reset">Сбросить</button><h3>Выбери зикр</h3><div id="list"></div><small>В браузере голосовой движок зависит от устройства и может требовать интернет. Это только web-preview, не проверка офлайн APK.</small></main><script>
+const d=[
+["Субханаллах","سُبْحَانَ اللَّهِ",["سبحان الله","субханаллах"]],
+["Альхамдулиллях","الْحَمْدُ لِلَّهِ",["الحمد لله","альхамдулиллях"]],
+["Аллаху Акбар","اللَّهُ أَكْبَرُ",["الله أكبر","аллаху акбар"]],
+["Ля иляха илля-Ллах","لَا إِلَٰهَ إِلَّا اللَّهُ",["لا اله الا الله","لا إله إلا الله"]],
+["Астагфируллах","أَسْتَغْفِرُ اللَّهَ",["استغفر الله","астагфируллах"]],
+["Ля хауля ва ля куввата илля биллях","لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ",["لا حول ولا قوة إلا بالله"]],
+["Субханаллахи ва бихамдихи","سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",["سبحان الله وبحمده"]],
+["Субханаллахиль-Азым","سُبْحَانَ اللَّهِ الْعَظِيمِ",["سبحان الله العظيم"]],
+["Аллахумма салли аля Мухаммад","اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ",["اللهم صل على محمد"]],
+["Рабби-гфир ли","رَبِّ اغْفِرْ لِي",["رب اغفر لي"]],
+["Бисмиллях","بِسْمِ اللَّهِ",["بسم الله"]],
+["ИншаАллах","إِنْ شَاءَ اللَّهُ",["إن شاء الله"]],
+["МашаАллах","مَا شَاءَ اللَّهُ",["ما شاء الله"]],
+["Аузу биллях","أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",["أعوذ بالله من الشيطان الرجيم"]],
+["Раббана атина","رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً",["ربنا آتنا في الدنيا حسنة"]]
+];let n=0,c=0,r=null;const norm=s=>s.toLowerCase().replace(/[ًٌٍَُِّْٰـ]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/[^\p{L}\p{N} ]/gu,"").replace(/\s+/g," ").trim();function draw(){ar.textContent=d[n][1];name.textContent=d[n][0];count.textContent=c;list.innerHTML=d.map((x,i)=>'<div class="item '+(i===n?'active':'')+'" data-i="'+i+'"><b>'+x[0]+'</b><br><small>'+x[1]+'</small></div>').join("");document.querySelectorAll(".item").forEach(e=>e.onclick=()=>{stop();n=+e.dataset.i;c=0;draw()})}function stop(){if(r)r.stop();r=null;listen.textContent="🎙 НАЧАТЬ СЛУШАТЬ"}listen.onclick=()=>{if(r){stop();return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){status.textContent="Браузер не поддерживает распознавание";return}r=new SR();r.lang="ar-SA";r.continuous=true;r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){let s=norm(e.results[i][0].transcript);if(d[n][2].some(a=>norm(a)===s)){c++;draw();status.textContent="Распознано ✓"}else status.textContent="Не совпало: "+e.results[i][0].transcript}};r.onerror=e=>status.textContent="Ошибка: "+e.error;r.start();listen.textContent="ОСТАНОВИТЬ СЛУШАНИЕ";status.textContent="Слушаю…"};reset.onclick=()=>{c=0;draw()};draw();
+</script></html>
