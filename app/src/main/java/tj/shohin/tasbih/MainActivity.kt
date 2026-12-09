@@ -38,7 +38,7 @@ Z("Аллахумма иннака афуввун","اللَّهُمَّ إِن�
 )
 fun norm(s:String)=s.lowercase(Locale.ROOT).replace(Regex("[ًٌٍَُِّْٰـ]"),"").replace("أ","ا").replace("إ","ا").replace("آ","ا").replace("ى","ي").replace(Regex("[^\\p{L}\\p{N} ]"),"").replace(Regex("\\s+")," ").trim()
 class MainActivity:Activity(){
- var index=0;var count=0;var listening=false;var countedThisUtterance=false;var pendingAutoStart=false
+ var index=0;var count=0;var listening=false;var countedThisUtterance=false;var pendingAutoStart=false;var recognitionLanguage="ar-SA"
  var recognizer:SpeechRecognizer?=null
  lateinit var countView:TextView;lateinit var status:TextView;lateinit var listenButton:Button
  val green=Color.rgb(11,59,50);val gold=Color.rgb(217,181,109)
@@ -72,7 +72,12 @@ class MainActivity:Activity(){
   listenButton=makeButton("🎙  НАЧАТЬ СЛУШАТЬ"){toggleListening()}
   root.addView(listenButton,LinearLayout.LayoutParams(-1,wrap(60)).apply{topMargin=wrap(8)})
   root.addView(makeButton("СБРОСИТЬ СЧЁТЧИК",Color.rgb(176,133,55)){count=0;countView.text="0";status.text="Счётчик сброшен."},LinearLayout.LayoutParams(-1,wrap(54)).apply{topMargin=wrap(8)})
-  root.addView(label("Произноси выбранный зикр. Телефон будет считать распознанные повторы автоматически.",11f,Color.GRAY))
+  root.addView(makeButton(if(recognitionLanguage=="ar-SA")"ЯЗЫК РАСПОЗНАВАНИЯ: АРАБСКИЙ" else "ЯЗЫК РАСПОЗНАВАНИЯ: РУССКИЙ",Color.rgb(100,105,98)){
+   recognitionLanguage=if(recognitionLanguage=="ar-SA")"ru-RU" else "ar-SA"
+   if(listening){stopRecognition(false);startRecognition()} 
+   else status.text="Выбран язык: "+if(recognitionLanguage=="ar-SA")"арабский" else "русский"
+  },LinearLayout.LayoutParams(-1,wrap(48)).apply{topMargin=wrap(8)})
+  root.addView(label("Говори выбранный зикр. Интернет-распознавание превратит речь в текст и проверит совпадение.",11f,Color.GRAY))
   setContentView(root)
   if(autoListen)requestPermissionAndStart()
  }
@@ -93,14 +98,14 @@ class MainActivity:Activity(){
   val offline=android.os.Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
   recognizer?.destroy();recognizer=if(offline)SpeechRecognizer.createOnDeviceSpeechRecognizer(this)else SpeechRecognizer.createSpeechRecognizer(this)
   listening=true;listenButton.text="■  ОСТАНОВИТЬ ПРОСЛУШИВАНИЕ"
-  status.text=if(offline)"Микрофон включён • распознавание на устройстве"else"Микрофон включён • сервис может использовать интернет"
+  status.text="Микрофон включён • онлайн-распознавание • "+if(recognitionLanguage=="ar-SA")"арабский" else "русский"
   recognizer?.setRecognitionListener(object:RecognitionListener{
    override fun onReadyForSpeech(p:Bundle?){if(listening)status.text="Слушаю… произноси зикр"}
    override fun onBeginningOfSpeech(){countedThisUtterance=false}
    override fun onRmsChanged(v:Float){};override fun onBufferReceived(b:ByteArray?){};override fun onEndOfSpeech(){}
    override fun onError(e:Int){if(listening)listenAgain()}
    override fun onResults(b:Bundle?){checkPhrase(b);if(listening)listenAgain()}
-   override fun onPartialResults(b:Bundle?){checkPhrase(b)}
+   override fun onPartialResults(b:Bundle?){ /* ждём финальную транскрипцию, чтобы не считать фразу дважды */ }
    override fun onEvent(t:Int,b:Bundle?){}
   })
   listenAgain()
@@ -125,8 +130,8 @@ class MainActivity:Activity(){
  }
  fun matchesZikr(raw:String,z:Z):Boolean{
   val candidate=norm(raw);if(candidate.isBlank())return false
-  val targets=(z.aliases+z.ar).map{norm(it)}.filter{it.isNotBlank()}
-  if(targets.any{it==candidate})return true
+  val targets=(z.aliases+z.ar+z.name).map{norm(it)}.filter{it.isNotBlank()}
+  if(targets.any{it==candidate||candidate.contains(it)})return true
   for(target in targets){
    if(target.length>=8&&similarity(candidate,target)>=0.78f)return true
    if(candidate.length>=target.length&&candidate.contains(target))return true
