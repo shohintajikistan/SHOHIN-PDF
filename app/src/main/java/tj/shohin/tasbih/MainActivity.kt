@@ -53,6 +53,7 @@ class MainActivity:Activity(){
  card.addView(label("ЦЕЛЬ: 33",13f,gold));root.addView(card)
  button=Button(this).apply{text="🎙 НАЧАТЬ СЛУШАТЬ";setTextColor(Color.WHITE);setBackgroundColor(green);setOnClickListener{toggle()}}
  root.addView(button,LinearLayout.LayoutParams(-1,wrap(58)).apply{topMargin=16})
+ root.addView(Button(this).apply{text="＋  СЧИТАТЬ  +1";textSize=20f;setTextColor(Color.WHITE);setBackgroundColor(Color.rgb(176,133,55));setOnClickListener{count++;countView.text=count.toString();status.text="Добавлено: 1"}},LinearLayout.LayoutParams(-1,wrap(72)).apply{topMargin=8})
  status=label("Выбери зикр и начни произносить",14f);root.addView(status)
  root.addView(Button(this).apply{text="Сбросить";setOnClickListener{count=0;countView.text="0"}})
  root.addView(label("СПИСОК ЗИКРОВ",17f))
