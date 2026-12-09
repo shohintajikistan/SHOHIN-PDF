@@ -38,7 +38,7 @@ Z("Аллахумма иннака афуввун","اللَّهُمَّ إِن�
 )
 fun norm(s:String)=s.lowercase(Locale.ROOT).replace(Regex("[ًٌٍَُِّْٰـ]"),"").replace("أ","ا").replace("إ","ا").replace("آ","ا").replace("ى","ي").replace(Regex("[^\\p{L}\\p{N} ]"),"").replace(Regex("\\s+")," ").trim()
 class MainActivity:Activity(){
- var index=0; var count=0; var listening=false; var recognizer:SpeechRecognizer?=null
+ var index=0; var count=0; var listening=false; var countedThisUtterance=false; var recognizer:SpeechRecognizer?=null
  lateinit var countView:TextView; lateinit var status:TextView; lateinit var phrase:TextView; lateinit var button:Button
  val green=Color.rgb(11,59,50); val gold=Color.rgb(217,181,109)
  override fun onCreate(saved:Bundle?){super.onCreate(saved); window.statusBarColor=green; window.navigationBarColor=green
@@ -71,7 +71,7 @@ class MainActivity:Activity(){
  listening=true;button.text="ОСТАНОВИТЬ СЛУШАНИЕ";status.text=if(offline)"Слушаю офлайн" else "Слушаю: офлайн-движок не найден, возможен интернет"
  recognizer?.setRecognitionListener(object:RecognitionListener{
  override fun onReadyForSpeech(p:Bundle?){ }
- override fun onBeginningOfSpeech(){}
+ override fun onBeginningOfSpeech(){countedThisUtterance=false}
  override fun onRmsChanged(v:Float){}
  override fun onBufferReceived(b:ByteArray?){}
  override fun onEndOfSpeech(){}
@@ -81,8 +81,10 @@ class MainActivity:Activity(){
  override fun onEvent(t:Int,b:Bundle?){}
  });listenAgain()
  }
- fun listenAgain(){if(!listening)return;val i=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ar-SA");putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)};try{recognizer?.startListening(i)}catch(e:Exception){status.text="Не удалось запустить микрофон"}}
- fun checkPhrase(b:Bundle?){val candidates=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?:return;val z=data[index];for(s in candidates){if(z.aliases.any{norm(it)==norm(s)}||norm(z.ar)==norm(s)){count++;countView.text=count.toString();status.text="Распознано: "+z.name+" ✓";return}}}
+ fun listenAgain(){if(!listening)return;countedThisUtterance=false;val i=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ar-SA");putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,5);putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)};try{recognizer?.startListening(i)}catch(e:Exception){status.text="Не удалось запустить микрофон"}}
+ fun checkPhrase(b:Bundle?){if(countedThisUtterance)return;val candidates=b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?:return;val z=data[index];for(s in candidates){if(matchesZikr(s,z)){countedThisUtterance=true;count++;countView.text=count.toString();status.text="Распознано: "+z.name+" ✓";return}}}
+ fun matchesZikr(raw:String,z:Z):Boolean{val candidate=norm(raw);if(candidate.isBlank())return false;val targets=(z.aliases+z.ar).map{norm(it)};if(targets.any{it==candidate})return true;val words=candidate.split(" ").filter{it.isNotBlank()}.toSet();for(target in targets){val targetWords=target.split(" ").filter{it.isNotBlank()}.toSet();if(targetWords.isEmpty())continue;val matched=targetWords.count{it in words};val ratio=matched.toFloat()/targetWords.size.toFloat();if(targetWords.size<=2&&ratio==1f)return true;if(targetWords.size>2&&ratio>=0.75f)return true;if(target.length>=8&&similarity(candidate,target)>=0.82f)return true};return false}
+ fun similarity(a:String,b:String):Float{if(a.isEmpty()||b.isEmpty())return 0f;val prev=IntArray(b.length+1){it};for(i in a.indices){val cur=IntArray(b.length+1);cur[0]=i+1;for(j in b.indices){val cost=if(a[i]==b[j])0 else 1;cur[j+1]=minOf(cur[j]+1,prev[j+1]+1,prev[j]+cost)};for(j in prev.indices)prev[j]=cur[j]};return 1f-prev[b.length].toFloat()/maxOf(a.length,b.length).toFloat()}
  fun stop(){listening=false;recognizer?.stopListening();recognizer?.destroy();recognizer=null;button.text="🎙 НАЧАТЬ СЛУШАТЬ";status.text="Прослушивание остановлено"}
  override fun onDestroy(){stop();super.onDestroy()}
 }
